@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Смотритель и Пёс: Последний Расчет</title>
+    <style>
+        :root { 
+            --gold: #bfa880; --dark: #4a3f35; --paper: #f4f1ea; --bg: #e5e2d9; 
+            --accent: #7a8c82; --key-bg: #ffffff; --key-text: #4a3f35;
+            --trans: 1.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        body { 
+            background: var(--bg); color: var(--dark); font-family: 'Georgia', serif; 
+            display: flex; align-items: center; justify-content: center; 
+            height: 100vh; margin: 0; overflow: hidden; transition: all var(--trans);
+        }
+
+        /* --- КАТСЦЕНЫ (БОЛЕЕ ДЕТАЛЬНЫЕ) --- */
+        #cutscene {
+            position: fixed; inset: 0; background: #000; z-index: 500;
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            opacity: 0; transition: opacity 1.5s ease;
+        }
+
+        .art-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+        .vignette { position: absolute; inset: 0; box-shadow: inset 0 0 150px rgba(0,0,0,0.9); }
+        
+        /* Эффекты для разных сцен */
+        .fog { position: absolute; inset: 0; background: linear-gradient(to bottom, transparent, rgba(255,255,255,0.1)); filter: blur(20px); animation: drift 10s infinite linear; }
+        .rain-drop { position: absolute; background: rgba(255,255,255,0.5); border-radius: 50%; animation: drop 1s infinite linear; }
+        .lantern-glow { position: absolute; top: 30%; left: 50%; width: 200px; height: 200px; background: radial-gradient(circle, rgba(255,200,100,0.2) 0%, transparent 70%); animation: flicker 3s infinite; }
+        
+        /* Sunken City */
+        .biolum-particle { position: absolute; background: cyan; border-radius: 50%; opacity: 0; animation: biolum 4s infinite ease-out; }
+        .bubble-rise { position: absolute; background: rgba(255,255,255,0.3); border-radius: 50%; animation: rise 5s infinite; }
+        .dog-silhouette { position: absolute; bottom: 5%; left: 10%; width: 100px; height: 70px; background: url('data:image/svg+xml;utf8,<svg viewBox="0 0 100 70" xmlns="http://www.w3.org/2000/svg"><path d="M10 60 L0 50 L5 30 L20 20 Q30 5 40 20 L50 15 Q60 0 70 10 L80 10 Q90 20 95 30 L100 40 L90 60 L80 60 L70 50 L60 60 L50 50 L40 60 Z" fill="white"/></svg>') no-repeat center center; background-size: contain; filter: drop-shadow(0 0 5px rgba(255,255,255,0.5)); }
+        
+        /* Astral Drift */
+        .nebula { position: absolute; inset: 0; background: radial-gradient(circle at 30% 50%, rgba(94, 53, 177, 0.2), transparent 50%); animation: pulse 8s infinite alternate; }
+        .star-field span { position: absolute; background: white; border-radius: 50%; animation: blink 2s infinite; }
+        .debris { position: absolute; background: #333; opacity: 0.5; animation: rotateAndFloat 15s infinite linear; }
+
+        /* Void's Edge */
+        .glitch-line { position: absolute; background: #f0f; animation: glitch 0.5s infinite step-end; }
+        .data-stream { position: absolute; font-family: monospace; color: #0f0; font-size: 8px; opacity: 0.2; animation: scroll 15s infinite linear; }
+
+        /* Echoes of Home */
+        .ghost-overlay { position: absolute; inset: 0; background: rgba(255,255,255,0.1); backdrop-filter: blur(2px); animation: fadeOut 10s forwards; }
+
+        .cs-content {
+            z-index: 10; text-align: center; max-width: 800px; padding: 40px;
+            background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.1);
+            color: #fff;
+        }
+
+        .cs-text { font-style: italic; font-size: 20px; line-height: 1.8; margin-bottom: 30px; letter-spacing: 0.5px; }
+
+        @keyframes drift { from { transform: translateX(-10%); } to { transform: translateX(10%); } }
+        @keyframes flicker { 0%, 100% { opacity: 0.4; transform: scale(1); } 50% { opacity: 0.8; transform: scale(1.1); } }
+        @keyframes pulse { from { opacity: 0.3; } to { opacity: 0.7; } }
+        @keyframes drop { from { transform: translateY(-10px) translateX(0); opacity: 0; } 50% { opacity: 0.5; } to { transform: translateY(100vh) translateX(50px); opacity: 0; } }
+        @keyframes biolum { 0% { opacity: 0; transform: scale(0.5); } 50% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(0.5); } }
+        @keyframes rise { from { transform: translateY(0); opacity: 0.5; } to { transform: translateY(-100vh); opacity: 0; } }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+        @keyframes rotateAndFloat { 0% { transform: translate(0,0) rotate(0deg); } 50% { transform: translate(100px, 50px) rotate(180deg); } 100% { transform: translate(0,0) rotate(360deg); } }
+        @keyframes glitch { 0% { transform: skewX(0deg); } 50% { transform: skewX(5deg); } 100% { transform: skewX(0deg); } }
+        @keyframes scroll { from { transform: translateY(0); } to { transform: translateY(-100%); } }
+        @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+
+
+        /* --- ИНТЕРФЕЙС --- */
+        .journal { 
+            width: 350px; background: var(--paper); border: 1px solid var(--gold); padding: 30px; 
+            box-shadow: 20px 20px 80px rgba(0,0,0,0.1); opacity: 0; transform: translateY(30px); 
+            transition: all var(--trans);
+        }
+        input { width: 100%; background: rgba(255,255,255,0.3); border: 1px solid rgba(0,0,0,0.1); font-size: 32px; text-align: right; padding: 15px; box-sizing: border-box; font-family: 'Courier New', monospace; margin-bottom: 15px; color: inherit; }
+        .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+        button.key { background: var(--key-bg); border: 1px solid rgba(0,0,0,0.05); padding: 20px 0; cursor: pointer; font-family: inherit; color: var(--key-text); transition: 0.3s; }
+        .btn-exe { background: var(--gold) !important; color: white !important; }
+
+        /* ТЕМЫ */
+        body.theme-lighthouse { } /* Default values */
+        
+        body.theme-sunkencity { 
+            --bg: #03181a; --dark: #4a6d70; --gold: #224245; 
+            --paper: #081d20; --key-bg: #102a2d; --key-text: #608d90;
+        }
+        body.theme-astral { 
+            --bg: #0d011c; --dark: #c1b3e0; --gold: #7a3fa3; 
+            --paper: #120525; --key-bg: #2b0e4a; --key-text: #c1b3e0;
+        }
+        body.theme-void { 
+            --bg: #000000; --dark: #ffccff; --gold: #ff00ff; 
+            --paper: #110011; --key-bg: #220022; --key-text: #ff99ff;
+        }
+        body.theme-echoes {
+            --bg: #202020; --dark: #aaaaaa; --gold: #505050;
+            --paper: #303030; --key-bg: #404040; --key-text: #cccccc;
+        }
+    </style>
+</head>
+<body>
+
+<div id="cutscene">
+    <div id="art-box" class="art-layer"></div>
+    <div class="cs-content">
+        <div class="cs-text" id="cs-text"></div>
+        <button class="key btn-exe" style="padding: 12px 60px; border-radius: 4px;" onclick="closeCutscene()">ПРОДОЛЖИТЬ</button>
+    </div>
+</div>
+
+<div id="overlay" style="position:fixed; inset:0; background:#f4f1ea; z-index:100; display:flex; flex-direction:column; align-items:center; justify-content:center; transition: 1s;">
+    <h1 style="letter-spacing: 12px; font-weight: normal; margin-bottom: 30px;">СМОТРИТЕЛЬ</h1>
+    <button class="key btn-exe" style="padding: 20px 60px;" onclick="enterLighthouse()">НАЧАТЬ</button>
+</div>
+
+<div class="journal" id="main-ui">
+    <div id="level-info" style="font-size: 10px; letter-spacing: 3px; color: var(--gold); margin-bottom: 10px; font-weight: bold;">ДЕНЬ 1</div>
+    <div id="story" style="height: 90px; font-style: italic; font-size: 14px; text-align: center; border-bottom: 1px solid rgba(0,0,0,0.05); display: flex; align-items: center; justify-content: center; padding: 10px;">Волны бьются о старые камни...</div>
+    <div id="task" style="font-weight: bold; margin-bottom: 10px; font-size: 13px;">ЦЕЛЬ: 15</div>
+    
+    <input type="text" id="res" readonly placeholder="0">
+    
+    <div class="grid">
+        <button class="key" onclick="clearRes()" style="grid-column: span 2">СБРОС</button>
+        <button class="key" onclick="del()">←</button>
+        <button class="key" onclick="add('/')">/</button>
+        <button class="key" onclick="add('7')">7</button><button class="key" onclick="add('8')">8</button><button class="key" onclick="add('9')">9</button>
+        <button class="key" onclick="add('*')">×</button>
+        <button class="key" onclick="add('4')">4</button><button class="key" onclick="add('5')">5</button><button class="key" onclick="add('6')">6</button>
+        <button class="key" onclick="add('-')">-</button>
+        <button class="key" onclick="add('1')">1</button><button class="key" onclick="add('2')">2</button><button class="key" onclick="add('3')">3</button>
+        <button class="key" onclick="add('+')">+</button>
+        <button class="key" onclick="add('0')" style="grid-column: span 2">0</button>
+        <button class="key" onclick="add('.')">.</button>
+        <button class="key btn-exe" onclick="calc()">=</button>
+    </div>
+</div>
+
+<script>
+    let currentLevel = 1, targetValue = 15, currentTheme = 'lighthouse';
+    let hasDog = false; // Флаг для пса
+
+    const cutscenes = {
+        10: { // Маяк -> Затонувший город
+            text: "Маяк содрогнулся, его основание раскололось. Вы провалились сквозь дно, оказавшись в древних, затопленных залах. Здесь вас ждет новый путь и... верный спутник.",
+            type: 'sunkencity',
+            dogScene: false // Нет пса в этой катсцене
+        },
+        12: { // Встреча с псом
+            text: "Среди обломков вы услышали тихий скулёж. Маленький пёс, такой же потерянный, как и вы, дрожал от холода. Вы протянули руку, и он не колеблясь примкнул к вам. Отныне вы не одиноки.",
+            type: 'sunkencity_dog_intro',
+            dogScene: true 
+        },
+        20: { // Затонувший город -> Астральный Дрейф
+            text: "Стены Затонувшего Города растворились в свете. Ваше убежище превратилось в корабль, дрейфующий в космосе среди мертвых солнц. Лишь ваш пёс напоминает о доме.",
+            type: 'astral',
+            dogScene: true
+        },
+        30: { // Астральный Дрейф -> Край Пустоты
+            text: "Космос начал рассыпаться. Звезды превратились в бинарный код. Вы достигли Края Пустоты – места, где реальность перестает существовать. Ваш верный друг с вами, но он кажется таким далеким...",
+            type: 'void',
+            dogScene: true
+        },
+        40: { // Край Пустоты -> Эхо Дома (Грустный финал)
+            text: "Вы нашли точку возврата, но цена оказалась непомерной. Чтобы пройти сквозь завесу, кто-то должен остаться. Пёс, ваш единственный друг, посмотрел на вас, и в его глазах не было страха, лишь бесконечная преданность. Он сделал свой выбор.",
+            type: 'echoes',
+            dogScene: true,
+            ending: true
+        }
+    };
+
+    const phrases = {
+        lighthouse: ["Волны бьются о старые камни...", "Лампа маяка требует масла...", "Скрип пола в тишине...", "Далекий гудок корабля..."],
+        sunkencity: ["Вода медленно движется...", "Древние символы на стенах...", "Пёс тихо скулит, прижавшись к ноге...", "Тусклый свет биолюминесценции..."],
+        astral: ["Звезды не греют...", "Пёс смотрит в пустоту, словно что-то видит...", "Тишина, абсолютная тишина...", "Космическая пыль на стекле..."],
+        void: ["Числа пульсируют вокруг...", "Пёс кажется полупрозрачным...", "Грань реальности исчезает...", "Вы теряете ощущение формы..."],
+        echoes: ["Свет дома едва различим...", "Образы прошлого мелькают...", "Пёс... он ждет..."] // Для финала
+    };
+
+    function generatePhrase() {
+        const list = phrases[currentTheme];
+        let basePhrase = list[Math.floor(Math.random() * list.length)];
+        return basePhrase;
+    }
+
+    function add(v) { document.getElementById('res').value += v; }
+    function clearRes() { document.getElementById('res').value = ''; }
+    function del() { document.getElementById('res').value = document.getElementById('res').value.slice(0, -1); }
+
+    function calc() {
+        const input = document.getElementById('res');
+        try {
+            let val = eval(input.value);
+            if (val === targetValue && /[+\-*/]/.test(input.value)) levelUp();
+            else { input.value = val; document.getElementById('story').innerText = "Формула не подходит..."; }
+        } catch { input.value = "ERR"; }
+    }
+
+    function levelUp() {
+        currentLevel++;
+        if (cutscenes[currentLevel-1]) showCutscene(currentLevel-1);
+        else updateGame();
+    }
+
+    function showCutscene(lvl) {
+        const cs = document.getElementById('cutscene'), art = document.getElementById('art-box'), data = cutscenes[lvl];
+        art.innerHTML = ''; // Очистка
+        art.appendChild(document.createElement('div')).className = 'vignette';
+
+        if (data.type === 'lighthouse') {
+            art.style.background = '#0a1a1c';
+            art.innerHTML += '<div class="fog"></div><div class="lantern-glow"></div>';
+            for(let i=0; i<40; i++) { // Rain drops
+                let p = document.createElement('div');
+                p.style.cssText = `position:absolute; top:${Math.random()*-100}%; left:${Math.random()*100}%; width:1px; height:10px; background:rgba(255,255,255,0.7); animation: drop ${1+Math.random()}s infinite linear;`;
+                art.appendChild(p);
+            }
+        } else if (data.type === 'sunkencity' || data.type === 'sunkencity_dog_intro') {
+            art.style.background = 'radial-gradient(circle, #051d20 0%, #031012 100%)';
+            for(let i=0; i<30; i++) { // Bioluminescent particles
+                let p = document.createElement('div');
+                p.style.cssText = `left:${Math.random()*100}%; top:${Math.random()*100}%; width:5px; height:5px; animation-delay:${Math.random()*2}s;`;
+                p.className = 'biolum-particle';
+                art.appendChild(p);
+            }
+            if (data.dogScene) {
+                let dog = document.createElement('div'); dog.className = 'dog-silhouette';
+                art.appendChild(dog);
+            }
+        } else if (data.type === 'astral') {
+            art.style.background = '#100020';
+            art.innerHTML += '<div class="nebula"></div><div class="star-field"></div>';
+            for(let i=0; i<100; i++) { // Stars
+                let s = document.createElement('span'); s.style.left = Math.random()*100+'%'; s.style.top = Math.random()*100+'%'; s.style.width = s.style.height = (Math.random()*2+1)+'px'; s.style.animationDelay = Math.random()*2+'s';
+                art.querySelector('.star-field').appendChild(s);
+            }
+            let debris = document.createElement('div'); debris.className = 'debris';
+            debris.style.width = '80px'; debris.style.height = '50px'; debris.style.left = '10%'; debris.style.top = '20%';
+            art.appendChild(debris);
+        } else if (data.type === 'void') {
+            art.style.background = '#000';
+            for(let i=0; i<50; i++) { // Glitch lines
+                let l = document.createElement('div');
+                l.style.cssText = `left:${Math.random()*100}%; top:${Math.random()*100}%; width:${Math.random()*50}px; height:1px; animation-delay:${Math.random()}s;`;
+                l.className = 'glitch-line';
+                art.appendChild(l);
+            }
+            let stream = document.createElement('div'); stream.className = 'data-stream';
+            stream.style.cssText = `position:absolute; inset:0; white-space:pre;`;
+            stream.innerText = Array(500).fill().map(() => Math.floor(Math.random()*2)).join('');
+            art.appendChild(stream);
+
+            if (data.dogScene) {
+                let dog = document.createElement('div'); dog.className = 'dog-silhouette';
+                dog.style.filter = 'opacity(0.3) blur(2px)';
+                art.appendChild(dog);
+            }
+        } else if (data.type === 'echoes') {
+            art.style.background = 'radial-gradient(circle, #303030 0%, #000000 100%)';
+            art.innerHTML += '<div class="ghost-overlay"></div>';
+            if (data.dogScene) {
+                let dog = document.createElement('div'); dog.className = 'dog-silhouette';
+                dog.style.filter = 'opacity(0.1) blur(5px)'; // Almost gone
+                art.appendChild(dog);
+            }
+        }
+
+
+        document.getElementById('cs-text').innerText = data.text;
+        cs.style.display = 'flex';
+        setTimeout(() => cs.style.opacity = '1', 50);
+
+        if (data.ending) {
+            document.querySelector('#cutscene .key.btn-exe').innerText = "ВЫЙТИ";
+        }
+    }
+
+    function closeCutscene() {
+        document.getElementById('cutscene').style.opacity = '0';
+        setTimeout(() => { 
+            document.getElementById('cutscene').style.display = 'none'; 
+            if (cutscenes[currentLevel-1] && cutscenes[currentLevel-1].ending) {
+                // Это конец игры
+                alert("Путешествие завершено. Вернуться невозможно.");
+                location.reload(); // Перезагружаем игру для нового начала
+            } else {
+                updateGame();
+            }
+        }, 1500);
+    }
+
+    function updateGame() {
+        if (currentLevel === 13) hasDog = true; // Пес появляется после 12 уровня
+
+        targetValue = Math.floor(Math.random() * 20) + (currentLevel * 3);
+        
+        if (currentLevel > 40) currentTheme = 'echoes';
+        else if (currentLevel > 30) currentTheme = 'void';
+        else if (currentLevel > 20) currentTheme = 'astral';
+        else if (currentLevel > 10) currentTheme = 'sunkencity';
+        else currentTheme = 'lighthouse';
+        
+        document.body.className = 'theme-' + currentTheme;
+        document.getElementById('level-info').innerText = "ДЕНЬ " + currentLevel;
+        document.getElementById('task').innerText = "ЦЕЛЬ: " + targetValue;
+        document.getElementById('res').value = "";
+        document.getElementById('story').innerText = generatePhrase();
+    }
+
+    function enterLighthouse() {
+        document.getElementById('overlay').style.opacity = '0';
+        setTimeout(() => { document.getElementById('overlay').style.display = 'none'; }, 1000);
+        document.getElementById('main-ui').style.opacity = '1';
+        document.getElementById('main-ui').style.transform = 'translateY(0)';
+    }
+</script>
+
+</body>
+</html>
